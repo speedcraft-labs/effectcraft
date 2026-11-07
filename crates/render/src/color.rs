@@ -232,7 +232,10 @@ fn quantize_rect(img: &mut Image, r: PxRect, levels: f32) {
         // cache line at a time (sparse shape, precomp and glow buffers are mostly empty).
         let (blocks, rest) = row[x0..x1].as_chunks_mut::<4>();
         for b in blocks {
-            if b.as_flattened().iter().fold(0, |a, v| a | v.to_bits()) != 0 {
+            // Test one pixel at a time so sparse blocks stop at the first non-zero pixel. Keep
+            // this bitwise (rather than `== 0.0`): quantizing `-0.0` changes its output bits.
+            let nonzero = b.iter().any(|p| (p[0].to_bits() | p[1].to_bits() | p[2].to_bits() | p[3].to_bits()) != 0);
+            if nonzero {
                 for p in b {
                     quantize_px(p, levels, inv);
                 }
